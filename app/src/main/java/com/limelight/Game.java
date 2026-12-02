@@ -2908,7 +2908,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                             }
                             return handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_MOVE, 1, 2);
                         } else if (classification == MotionEvent.CLASSIFICATION_PINCH ||
-                                classification == MotionEvent.CLASSIFICATION_MULTI_FINGER_SWIPE) {
+                                classification == 4 /* MotionEvent.CLASSIFICATION_MULTI_FINGER_SWIPE, oculta no SDK */) {
                             // Artemis Tab: pinça e gestos de 3 ou 4 dedos ainda não são traduzidos;
                             // ignorá-los evita saltos do cursor e cliques fantasma
                             synthClickPending = false;
