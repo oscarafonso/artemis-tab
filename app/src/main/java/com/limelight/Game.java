@@ -2121,7 +2121,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             conn.sendKeyboardInput(translated, KeyboardPacket.KEY_DOWN, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+                    (keyboardTranslator.usesPhysicalScancode(event.getScanCode(), deviceId) || keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), deviceId)) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         }
 
         return true;
@@ -2194,7 +2194,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             conn.sendKeyboardInput(translated, KeyboardPacket.KEY_UP, getModifierState(event),
-                    keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), deviceId) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
+                    (keyboardTranslator.usesPhysicalScancode(event.getScanCode(), deviceId) || keyboardTranslator.hasNormalizedMapping(event.getKeyCode(), deviceId)) ? 0 : MoonBridge.SS_KBE_FLAG_NON_NORMALIZED);
         }
 
         return true;
@@ -2887,13 +2887,34 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         // Handle trackpad two finger swipes when pointer is not captured by synthesizing a trackpad movement
                         // Android emulates trackpad  two finger swipes as one finger swipe on the screen
                         int eventAction = event.getActionMasked();
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && event.getClassification() == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
+                        int classification = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ?
+                                event.getClassification() : MotionEvent.CLASSIFICATION_NONE;
+                        if (classification == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
+                            // Artemis Tab: o HOVER_EXIT que antecede o scroll não foi um toque,
+                            // por isso não pode gerar cliques nem «carregar e arrastar»
+                            synthClickPending = false;
+                            pendingDrag = false;
+                            if (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL) {
+                                // Artemis Tab: o Android também classifica o fim do gesto; fecha-o aqui
+                                if (pointerSwiping) {
+                                    pointerSwiping = false;
+                                    handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_UP, 1, 2);
+                                }
+                                return true;
+                            }
                             if (!pointerSwiping) {
                                 pointerSwiping = true;
                                 handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_DOWN, 1, 2);
                             }
                             return handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_MOVE, 1, 2);
-                        } else if (pointerSwiping && eventAction == MotionEvent.ACTION_UP) {
+                        } else if (classification == MotionEvent.CLASSIFICATION_PINCH ||
+                                classification == MotionEvent.CLASSIFICATION_MULTI_FINGER_SWIPE) {
+                            // Artemis Tab: pinça e gestos de 3 ou 4 dedos ainda não são traduzidos;
+                            // ignorá-los evita saltos do cursor e cliques fantasma
+                            synthClickPending = false;
+                            pendingDrag = false;
+                            return true;
+                        } else if (pointerSwiping && (eventAction == MotionEvent.ACTION_UP || eventAction == MotionEvent.ACTION_CANCEL)) {
                             pointerSwiping = false;
                             synthClickPending = false;
                             handleTouchInput(event, trackpadContextMap, false, prefConfig.trackpadSwapAxis, MotionEvent.ACTION_POINTER_UP, 1, 2);
