@@ -174,6 +174,22 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
         return false;
     }
 
+    // Artemis Tab: as teclas de escrita de um teclado físico são enviadas pela posição física
+    // (scancode Linux), sem passar pelo layout do Android. É o Windows que aplica o layout dele,
+    // tal como com um teclado ligado ao PC. Assim o til, o < > e os outros símbolos não dependem
+    // do idioma nem do layout ativo no Android.
+    private static boolean isTypingScancode(int scancode) {
+        return (scancode >= 2 && scancode <= 13)      // 1 a 0, tecla à direita do 0 e a seguinte
+                || (scancode >= 16 && scancode <= 27) // Q a P e as duas teclas seguintes
+                || (scancode >= 30 && scancode <= 41) // A a L, as duas seguintes e a tecla à esquerda do 1
+                || (scancode >= 43 && scancode <= 53) // tecla junto ao Enter, Z a M e as três seguintes
+                || scancode == 86;                     // tecla ISO < >
+    }
+
+    public boolean usesPhysicalScancode(int scancode, int deviceId) {
+        return deviceId > 0 && isTypingScancode(scancode) && KeyMapper.getWindowsKeyCode(scancode) > 0;
+    }
+
     /**
      * Translates the given keycode and returns the GFE keycode
      * @param keycode the code to be translated
@@ -182,6 +198,10 @@ public class KeyboardTranslator implements InputManager.InputDeviceListener {
      */
     public short translate(int keycode, int scancode, int deviceId) {
         int translated;
+
+        if (usesPhysicalScancode(scancode, deviceId)) {
+            return (short) ((KEY_PREFIX << 8) | KeyMapper.getWindowsKeyCode(scancode));
+        }
 
         // If a device ID was provided, look up the keyboard mapping
         // Force qwerty will break user's keyboard layout settings
